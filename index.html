@@ -10,15 +10,15 @@
 <body><main>
 <div class="top"><div class="brand">✦ KINKSTER FINDER</div><span class="pill">MELBOURNE · STANDALONE</span></div>
 <h1>Melbourne discovery</h1>
-<p class="sub">Browse public community discussions and event posts. The app can request public Reddit search results directly when the browser and Reddit allow it; other sites open in their own search pages.</p>
+<p class="sub">Browse public community discussions and event posts. Search publicly indexed FetLife community discussions and event listings. The app does not access private or login-only content.</p>
 <section class="panel"><h2>Discovery settings</h2><div class="grid">
 <div class="field"><label for="area">Location</label><select id="area"><option value="Melbourne">All Melbourne</option><option value="Inner Melbourne">Inner Melbourne</option><option value="South East Melbourne">South East Melbourne</option><option value="Eastern suburbs">Eastern suburbs</option><option value="Northern suburbs">Northern suburbs</option><option value="Western suburbs">Western suburbs</option></select></div>
-<div class="field"><label for="order">Sort preference</label><select id="order"><option value="new">Newest first</option><option value="relevance">Relevance (Reddit default)</option></select></div>
+<div class="field"><label for="order">Sort preference</label><select id="order"><option value="new">Newest first (search engine order)</option><option value="relevance">Search relevance</option></select></div>
 <div class="field"><label for="terms">Search phrase</label><input id="terms" value="F seeking M" autocomplete="off"></div>
 <div class="field"><label for="extra">Additional keyword (optional)</label><input id="extra" placeholder="e.g. play partner, social, event"></div>
-</div><div class="actions"><button id="fetchBtn">Fetch public Reddit results</button><button class="secondary" id="webBtn">Open broader web searches</button><button class="secondary" id="fetBtn">Open FetLife</button></div>
-<div class="notice">This app does not log in to FetLife, bypass access controls, or collect profile biographies, usernames or contact details. Results are temporary search-result references, not a verified list of people currently available. Review each original post and its date.</div></section>
-<section class="panel"><div class="topline"><h2>Live public results</h2><span class="status" id="status">Not searched yet</span></div><div id="results" class="empty">Press “Fetch public Reddit results” to search. Results appear here temporarily and are not saved.</div></section>
+</div><div class="actions"><button id="fetchBtn">Fetch public FetLife results</button><button class="secondary" id="webBtn">Open broader web searches</button><button class="secondary" id="fetBtn">Open FetLife</button></div>
+<div class="notice">This app does not log in to FetLife, bypass access controls, or collect profile biographies, usernames or contact details. Only publicly indexed community discussions and event pages are searched; individual profiles and private/login-only content are excluded. Results are not a verified list of people currently available. Review each original page and its date.</div></section>
+<section class="panel"><div class="topline"><h2>Live public results</h2><span class="status" id="status">Not searched yet</span></div><div id="results" class="empty">Press “Fetch public FetLife results” to search public indexed community and event pages. Results appear here temporarily and are not saved.</div></section>
 <section class="panel"><h2>Other public sources</h2><p class="muted">These links run searches on the source website or search engine. They do not imply that every page is publicly accessible or current.</p><div class="sources" id="sources"></div></section>
 <section class="panel"><h2>Quick searches</h2><div class="actions"><button class="secondary small" data-term="F seeking M Melbourne kink">F seeking M · Melbourne</button><button class="secondary small" data-term="female seeking male BDSM Melbourne">Female seeking male · BDSM</button><button class="secondary small" data-term="Melbourne kink social event">Melbourne kink social events</button><button class="secondary small" data-term="Melbourne BDSM community discussion">Melbourne BDSM discussions</button></div></section>
 <p class="footer">Privacy: no accounts, passwords, profiles, usernames, search history or contact details are stored by this page. Search requests are sent to Reddit or the search provider. Your browser may retain normal browsing history.</p>
@@ -38,23 +38,32 @@ function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;',
 function buildQuery(source){const phrase=$('terms').value.trim()||'kink community';const extra=$('extra').value.trim();const area=$('area').value;return `${source.query} ${phrase} ${area} ${extra}`.trim()}
 function webUrl(q){let u='https://www.google.com/search?q='+encodeURIComponent(q);if($('order').value==='new')u+='&tbs=sbd:1';return u}
 function renderSources(){const host=$('sources');host.innerHTML='';for(const s of sources){const article=document.createElement('article');article.className='source';const h=document.createElement('h3');h.textContent=s.name;const p=document.createElement('p');p.textContent=s.desc;const a=document.createElement('a');a.className='linkbtn small';a.target='_blank';a.rel='noopener noreferrer';a.href=webUrl(buildQuery(s));a.textContent='Search source ↗';article.append(h,p,a);host.append(article)}}
-function redditSearchUrl(q){const sort=$('order').value==='new'?'new':'relevance';return 'https://www.reddit.com/search.json?q='+encodeURIComponent(q)+'&sort='+sort+'&t=all&limit=25&restrict_sr=false'}
-function isMelbourneRelated(item){const text=(item.title||'')+' '+(item.selftext||'')+' '+(item.subreddit||'');return /melbourne|victoria|\bvic\b/i.test(text)}
-function dateText(seconds){return seconds?new Date(seconds*1000).toLocaleString():'Date unavailable'}
-async function fetchReddit(){
- const btn=$('fetchBtn'),host=$('results'),status=$('status');btn.disabled=true;host.className='muted';host.textContent='Searching public Reddit results…';status.textContent='Searching…';
- const base=$('terms').value.trim()||'F seeking M',area=$('area').value,extra=$('extra').value.trim();
- const queries=[`${base} ${area} kink`,`${base} ${area} BDSM`,`female seeking male ${area} play partner`,`F4M ${area} kink`];
- const seen=new Map();let successful=0;let lastError='';
- try{
-  for(const q of queries){try{const response=await fetch(redditSearchUrl(q),{headers:{Accept:'application/json'}});if(!response.ok)throw new Error('HTTP '+response.status);const json=await response.json();successful++;for(const child of (json?.data?.children||[])){const p=child.data||{};if(!p.permalink||!p.title||!isMelbourneRelated(p))continue;const hay=(p.title+' '+(p.selftext||'')+' '+(p.subreddit||'')).toLowerCase();if(extra&&!hay.includes(extra.toLowerCase()))continue;seen.set(p.permalink,p)}}catch(e){lastError=e.message}}
-  const posts=[...seen.values()];if($('order').value==='new')posts.sort((a,b)=>(b.created_utc||0)-(a.created_utc||0));
-  if(!successful){host.className='empty';host.textContent='Reddit did not allow direct browser retrieval ('+lastError+'). Use the public-source search links below; this is commonly caused by browser cross-origin restrictions or Reddit rate limits.';status.textContent='Fetch blocked';return}
-  if(!posts.length){host.className='empty';host.textContent='No matching Melbourne-related public Reddit posts were returned. Try broader keywords or open the other public-source searches below.';status.textContent='0 results';return}
-  host.className='';host.innerHTML=posts.map((p,index)=>{const href='https://www.reddit.com'+p.permalink;const thumb=(p.thumbnail&&/^https?:\\/\\//i.test(p.thumbnail)&&!['self','default','nsfw','spoiler'].includes(p.thumbnail))?p.thumbnail:'';const image=thumb||'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240"><rect width="100%" height="100%" fill="#30263d"/><text x="50%" y="48%" fill="#e5d4ff" font-family="Arial" font-size="22" text-anchor="middle">PUBLIC POST</text><text x="50%" y="62%" fill="#b8aec5" font-family="Arial" font-size="14" text-anchor="middle">Image unavailable</text></svg>');const excerpt=(p.selftext||'').trim();return `<article class="result"><img loading="lazy" referrerpolicy="no-referrer" src="${escapeHtml(image)}" alt="Post image or placeholder" onerror="this.onerror=null;this.src='data:image/svg+xml;charset=UTF-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22320%22 height=%22240%22%3E%3Crect width=%22100%25%22 height=%22100%25%22 fill=%22%2330263d%22/%3E%3Ctext x=%2250%25%22 y=%2255%25%22 fill=%22%23e5d4ff%22 text-anchor=%22middle%22 font-size=%2220%22%3EImage unavailable%3C/text%3E%3C/svg%3E'"><div><div class="meta">#${index+1} · r/${escapeHtml(p.subreddit)} · ${escapeHtml(dateText(p.created_utc))}</div><h3>${escapeHtml(p.title)}</h3>${excerpt?`<p class="excerpt">${escapeHtml(excerpt)}</p>`:''}<div class="actions"><a class="linkbtn small" href="${href}" target="_blank" rel="noopener noreferrer">Open original post ↗</a></div></div></article>`}).join('');status.textContent=posts.length+' public posts · '+($('order').value==='new'?'newest first':'relevance');
- }finally{btn.disabled=false}
+function parseIndexedResults(markdown){
+ const lines=markdown.split(/\r?\n/);const out=[];const seen=new Set();
+ for(let i=0;i<lines.length;i++){
+  const line=lines[i].trim();const m=line.match(/^\[([^\]]{4,220})\]\((https?:\/\/[^)]+)\)/);if(!m)continue;
+  const url=m[2].replace(/&amp;/g,'&');if(!/fetlife\.com\/(?:groups|events)\//i.test(url))continue;
+  if(seen.has(url))continue;seen.add(url);
+  const title=m[1].replace(/\s+/g,' ').trim();let excerpt='';
+  for(let j=i+1;j<Math.min(i+4,lines.length);j++){const t=lines[j].replace(/\[.*?\]\(.*?\)/g,'').replace(/[*_#>`]/g,'').trim();if(t&&!/^https?:/i.test(t)){excerpt=t.slice(0,320);break}}
+  out.push({title,url,excerpt});
+ }return out;
 }
-$('fetchBtn').addEventListener('click',fetchReddit);
+async function fetchFetLife(){
+ const btn=$('fetchBtn'),host=$('results'),status=$('status');btn.disabled=true;host.className='muted';host.textContent='Searching publicly indexed FetLife community and event pages…';status.textContent='Searching…';
+ const area=$('area').value,phrase=$('terms').value.trim()||'kink community',extra=$('extra').value.trim();
+ const query='site:fetlife.com/groups/ OR site:fetlife.com/events/ '+area+' '+phrase+' '+extra;
+ const searchUrl='https://r.jina.ai/http://www.google.com/search?q='+encodeURIComponent(query)+'&num=30';
+ try{
+  const response=await fetch(searchUrl,{headers:{Accept:'text/plain'}});if(!response.ok)throw new Error('Search service returned HTTP '+response.status);
+  const markdown=await response.text();const results=parseIndexedResults(markdown);
+  if(!results.length){host.className='empty';host.textContent='No publicly indexed FetLife group or event pages were returned. Search indexing can be incomplete, and FetLife may restrict access. Try a broader phrase or use the Open FetLife button to search while signed in.';status.textContent='0 indexed results';return}
+  host.className='';host.innerHTML=results.map((r,i)=>{const image='data:image/svg+xml;charset=UTF-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240"><rect width="100%" height="100%" fill="#30263d"/><text x="50%" y="48%" fill="#e5d4ff" font-family="Arial" font-size="22" text-anchor="middle">FETLIFE</text><text x="50%" y="62%" fill="#b8aec5" font-family="Arial" font-size="14" text-anchor="middle">Public listing</text></svg>');return '<article class="result"><img loading="lazy" src="'+image+'" alt="FetLife public listing placeholder"><div><div class="meta">#'+(i+1)+' · Publicly indexed FetLife page</div><h3>'+escapeHtml(r.title)+'</h3>'+(r.excerpt?'<p class="excerpt">'+escapeHtml(r.excerpt)+'</p>':'')+'<div class="actions"><a class="linkbtn small" href="'+escapeHtml(r.url)+'" target="_blank" rel="noopener noreferrer">Open original FetLife page ↗</a></div></div></article>'}).join('');
+  status.textContent=results.length+' public indexed pages';
+ }catch(e){host.className='empty';host.textContent='Could not retrieve indexed FetLife results in this browser ('+e.message+'). This can happen if the search proxy or browser blocks the request. Use Open FetLife or the FetLife public search link below. No login or private data was accessed.';status.textContent='Fetch unavailable'}
+ finally{btn.disabled=false}
+}
+$('fetchBtn').addEventListener('click',fetchFetLife);
 $('webBtn').addEventListener('click',()=>{for(const s of sources.slice(0,5))window.open(webUrl(buildQuery(s)),'_blank','noopener,noreferrer')});
 $('fetBtn').addEventListener('click',()=>window.open('https://fetlife.com/','_blank','noopener,noreferrer'));
 document.querySelectorAll('[data-term]').forEach(b=>b.addEventListener('click',()=>{$('terms').value=b.dataset.term;renderSources()}));
